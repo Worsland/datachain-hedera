@@ -1,0 +1,828 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>DataChain — AI Dataset Integrity on Hedera</title>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet"/>
+  <style>
+    :root {
+      --bg: #0a0e1a;
+      --surface: #111827;
+      --surface2: #1a2235;
+      --border: #1f2d45;
+      --accent: #00d4a8;
+      --accent2: #7b61ff;
+      --danger: #ff4d6d;
+      --success: #00d4a8;
+      --text: #e2e8f0;
+      --muted: #64748b;
+      --mono: 'Space Mono', monospace;
+      --sans: 'DM Sans', sans-serif;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* Background grid */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(0,212,168,0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0,212,168,0.03) 1px, transparent 1px);
+      background-size: 40px 40px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .container {
+      max-width: 900px;
+      margin: 0 auto;
+      padding: 0 24px;
+      position: relative;
+      z-index: 1;
+    }
+
+    /* Header */
+    header {
+      padding: 48px 0 32px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .logo {
+      font-family: var(--mono);
+      font-size: 13px;
+      color: var(--accent);
+      letter-spacing: 3px;
+      text-transform: uppercase;
+      margin-bottom: 16px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .logo::before {
+      content: '';
+      width: 8px; height: 8px;
+      background: var(--accent);
+      border-radius: 50%;
+      box-shadow: 0 0 12px var(--accent);
+      animation: pulse 2s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.5; transform: scale(0.8); }
+    }
+
+    h1 {
+      font-family: var(--mono);
+      font-size: clamp(28px, 5vw, 42px);
+      font-weight: 700;
+      line-height: 1.1;
+      margin-bottom: 12px;
+    }
+
+    h1 span { color: var(--accent); }
+
+    .subtitle {
+      color: var(--muted);
+      font-size: 15px;
+      font-weight: 300;
+      max-width: 520px;
+      line-height: 1.6;
+    }
+
+    /* Tabs */
+    .tabs {
+      display: flex;
+      gap: 4px;
+      padding: 24px 0 0;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 32px;
+    }
+
+    .tab {
+      font-family: var(--mono);
+      font-size: 12px;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      padding: 10px 20px;
+      background: none;
+      border: 1px solid transparent;
+      border-bottom: none;
+      color: var(--muted);
+      cursor: pointer;
+      transition: all 0.2s;
+      position: relative;
+      bottom: -1px;
+    }
+
+    .tab:hover { color: var(--text); }
+
+    .tab.active {
+      color: var(--accent);
+      border-color: var(--border);
+      border-bottom-color: var(--bg);
+      background: var(--bg);
+    }
+
+    /* Panels */
+    .panel { display: none; }
+    .panel.active { display: block; animation: fadeIn 0.3s ease; }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Form */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 28px;
+      margin-bottom: 20px;
+    }
+
+    .card-title {
+      font-family: var(--mono);
+      font-size: 11px;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      color: var(--accent);
+      margin-bottom: 20px;
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+    }
+
+    .form-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .form-group.full { grid-column: 1 / -1; }
+
+    label {
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    input[type="text"],
+    textarea {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 14px;
+      color: var(--text);
+      font-family: var(--sans);
+      font-size: 14px;
+      outline: none;
+      transition: border-color 0.2s;
+      width: 100%;
+    }
+
+    input[type="text"]:focus,
+    textarea:focus { border-color: var(--accent); }
+
+    textarea { resize: vertical; min-height: 80px; }
+
+    /* File Drop Zone */
+    .dropzone {
+      border: 2px dashed var(--border);
+      border-radius: 12px;
+      padding: 40px 20px;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.2s;
+      position: relative;
+      background: var(--surface2);
+    }
+
+    .dropzone:hover,
+    .dropzone.dragover {
+      border-color: var(--accent);
+      background: rgba(0,212,168,0.04);
+    }
+
+    .dropzone input { display: none; }
+
+    .dropzone-icon {
+      font-size: 32px;
+      margin-bottom: 12px;
+    }
+
+    .dropzone-text {
+      font-size: 14px;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+
+    .dropzone-hint {
+      font-size: 12px;
+      color: var(--border);
+      font-family: var(--mono);
+    }
+
+    .file-info {
+      display: none;
+      align-items: center;
+      gap: 12px;
+      margin-top: 12px;
+      padding: 10px 14px;
+      background: rgba(0,212,168,0.08);
+      border: 1px solid rgba(0,212,168,0.2);
+      border-radius: 8px;
+    }
+
+    .file-info.visible { display: flex; }
+
+    .file-badge {
+      font-family: var(--mono);
+      font-size: 10px;
+      padding: 3px 8px;
+      background: rgba(0,212,168,0.15);
+      color: var(--accent);
+      border-radius: 4px;
+      text-transform: uppercase;
+    }
+
+    .file-name {
+      font-size: 13px;
+      color: var(--text);
+      flex: 1;
+    }
+
+    .file-size {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    /* Button */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 12px 24px;
+      border-radius: 8px;
+      font-family: var(--mono);
+      font-size: 12px;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      cursor: pointer;
+      border: none;
+      transition: all 0.2s;
+      font-weight: 700;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #0a0e1a;
+    }
+
+    .btn-primary:hover { background: #00f0be; box-shadow: 0 0 20px rgba(0,212,168,0.3); }
+    .btn-primary:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    .btn-secondary {
+      background: transparent;
+      color: var(--accent2);
+      border: 1px solid var(--accent2);
+    }
+
+    .btn-secondary:hover { background: rgba(123,97,255,0.1); }
+
+    .btn-row {
+      display: flex;
+      justify-content: flex-end;
+      margin-top: 20px;
+    }
+
+    /* Spinner */
+    .spinner {
+      width: 14px; height: 14px;
+      border: 2px solid rgba(0,0,0,0.3);
+      border-top-color: #0a0e1a;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* Result */
+    .result-card {
+      background: var(--surface);
+      border: 1px solid rgba(0,212,168,0.3);
+      border-radius: 12px;
+      padding: 24px;
+      margin-top: 20px;
+      display: none;
+      animation: fadeIn 0.4s ease;
+    }
+
+    .result-card.visible { display: block; }
+    .result-card.error { border-color: rgba(255,77,109,0.3); }
+
+    .result-header {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 20px;
+    }
+
+    .status-dot {
+      width: 10px; height: 10px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 10px var(--accent);
+    }
+
+    .status-dot.error { background: var(--danger); box-shadow: 0 0 10px var(--danger); }
+
+    .result-title {
+      font-family: var(--mono);
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--accent);
+    }
+
+    .result-title.error { color: var(--danger); }
+
+    .result-grid {
+      display: grid;
+      gap: 12px;
+    }
+
+    .result-row {
+      display: grid;
+      grid-template-columns: 160px 1fr;
+      gap: 12px;
+      align-items: start;
+    }
+
+    .result-key {
+      font-family: var(--mono);
+      font-size: 10px;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      padding-top: 2px;
+    }
+
+    .result-val {
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--text);
+      word-break: break-all;
+      background: var(--surface2);
+      padding: 6px 10px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+    }
+
+    .result-val.highlight {
+      color: var(--accent);
+      border-color: rgba(0,212,168,0.2);
+      background: rgba(0,212,168,0.05);
+    }
+
+    /* Registrations Table */
+    .empty-state {
+      text-align: center;
+      padding: 60px 20px;
+      color: var(--muted);
+      font-family: var(--mono);
+      font-size: 13px;
+    }
+
+    .empty-state::before {
+      content: '[ NO RECORDS ]';
+      display: block;
+      font-size: 11px;
+      letter-spacing: 3px;
+      margin-bottom: 8px;
+      opacity: 0.4;
+    }
+
+    .reg-list { display: grid; gap: 12px; }
+
+    .reg-item {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px 20px;
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 12px;
+      align-items: center;
+      transition: border-color 0.2s;
+    }
+
+    .reg-item:hover { border-color: var(--accent); }
+
+    .reg-name {
+      font-weight: 600;
+      font-size: 14px;
+      margin-bottom: 4px;
+    }
+
+    .reg-meta {
+      font-family: var(--mono);
+      font-size: 10px;
+      color: var(--muted);
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .reg-hash {
+      font-family: var(--mono);
+      font-size: 10px;
+      color: var(--accent);
+      background: rgba(0,212,168,0.06);
+      padding: 3px 8px;
+      border-radius: 4px;
+      margin-top: 6px;
+      display: inline-block;
+    }
+
+    .badge {
+      font-family: var(--mono);
+      font-size: 10px;
+      padding: 4px 10px;
+      border-radius: 20px;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+
+    .badge-success {
+      background: rgba(0,212,168,0.1);
+      color: var(--accent);
+      border: 1px solid rgba(0,212,168,0.2);
+    }
+
+    /* Verify */
+    .verify-match {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 16px 20px;
+      border-radius: 10px;
+      margin-top: 16px;
+    }
+
+    .verify-match.ok { background: rgba(0,212,168,0.08); border: 1px solid rgba(0,212,168,0.3); }
+    .verify-match.fail { background: rgba(255,77,109,0.08); border: 1px solid rgba(255,77,109,0.3); }
+
+    .verify-icon { font-size: 24px; }
+
+    .verify-text strong { font-size: 15px; display: block; margin-bottom: 2px; }
+    .verify-text span { font-size: 12px; color: var(--muted); font-family: var(--mono); }
+
+    footer {
+      text-align: center;
+      padding: 40px 0;
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--border);
+      letter-spacing: 1px;
+    }
+
+    @media (max-width: 600px) {
+      .form-grid { grid-template-columns: 1fr; }
+      .result-row { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <div class="logo">DataChain · Hedera Testnet</div>
+    <h1>AI Dataset<br><span>Integrity</span> Registry</h1>
+    <p class="subtitle">Secure your AI training datasets with immutable blockchain fingerprints. Every dataset registered creates a tamper-proof audit trail on the Hedera network.</p>
+  </header>
+
+  <div class="tabs">
+    <button class="tab active" onclick="switchTab('register', this)">Register Dataset</button>
+    <button class="tab" onclick="switchTab('verify', this)">Verify Integrity</button>
+    <button class="tab" onclick="switchTab('registry', this)">Registry</button>
+  </div>
+
+  <!-- REGISTER -->
+  <div id="panel-register" class="panel active">
+    <div class="card">
+      <div class="card-title">01 — Dataset Metadata</div>
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Dataset Name</label>
+          <input type="text" id="datasetName" placeholder="e.g. Training Set v1.2"/>
+        </div>
+        <div class="form-group">
+          <label>Author / Owner</label>
+          <input type="text" id="author" placeholder="e.g. John Doe"/>
+        </div>
+        <div class="form-group full">
+          <label>Description</label>
+          <textarea id="description" placeholder="Briefly describe the dataset purpose and contents..."></textarea>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">02 — Upload Dataset File</div>
+      <div class="dropzone" id="dropzone" onclick="document.getElementById('fileInput').click()">
+        <input type="file" id="fileInput" accept=".csv,.json,.txt,.parquet,.xlsx"/>
+        <div class="dropzone-icon">📂</div>
+        <div class="dropzone-text">Drop your dataset here or click to browse</div>
+        <div class="dropzone-hint">CSV · JSON · TXT · PARQUET · XLSX</div>
+      </div>
+      <div class="file-info" id="fileInfo">
+        <span class="file-badge" id="fileExt">CSV</span>
+        <span class="file-name" id="fileName"></span>
+        <span class="file-size" id="fileSize"></span>
+      </div>
+    </div>
+
+    <div class="btn-row">
+      <button class="btn btn-primary" id="registerBtn" onclick="registerDataset()" disabled>
+        <span id="registerBtnText">Register on Hedera</span>
+      </button>
+    </div>
+
+    <div class="result-card" id="registerResult">
+      <div class="result-header">
+        <div class="status-dot" id="resultDot"></div>
+        <div class="result-title" id="resultTitle"></div>
+      </div>
+      <div class="result-grid" id="resultGrid"></div>
+    </div>
+  </div>
+
+  <!-- VERIFY -->
+  <div id="panel-verify" class="panel">
+    <div class="card">
+      <div class="card-title">Verify Dataset Integrity</div>
+      <p style="font-size:14px;color:var(--muted);margin-bottom:20px;line-height:1.6;">
+        Upload a dataset file and enter its expected SHA-256 hash to verify whether the file has been altered.
+      </p>
+      <div class="dropzone" id="dropzone2" onclick="document.getElementById('fileInput2').click()">
+        <input type="file" id="fileInput2"/>
+        <div class="dropzone-icon">🔍</div>
+        <div class="dropzone-text">Drop the file to verify</div>
+        <div class="dropzone-hint">Any file type accepted</div>
+      </div>
+      <div class="file-info" id="fileInfo2" style="margin-top:12px;">
+        <span class="file-badge" id="fileExt2">FILE</span>
+        <span class="file-name" id="fileName2"></span>
+        <span class="file-size" id="fileSize2"></span>
+      </div>
+      <div class="form-group" style="margin-top:16px;">
+        <label>Expected SHA-256 Hash</label>
+        <input type="text" id="knownHash" placeholder="Paste the registered hash here..." style="font-family:var(--mono);font-size:12px;"/>
+      </div>
+      <div class="btn-row">
+        <button class="btn btn-secondary" id="verifyBtn" onclick="verifyDataset()" disabled>Verify Hash</button>
+      </div>
+      <div id="verifyResult"></div>
+    </div>
+  </div>
+
+  <!-- REGISTRY -->
+  <div id="panel-registry" class="panel">
+    <div class="card">
+      <div class="card-title">Registered Datasets</div>
+      <div id="registryList">
+        <div class="empty-state">No datasets registered yet in this session</div>
+      </div>
+    </div>
+    <div class="btn-row">
+      <button class="btn btn-secondary" onclick="loadRegistrations()">↻ Refresh</button>
+    </div>
+  </div>
+</div>
+
+<footer>DATACHAIN · Built on Hedera Testnet · SHA-256 Integrity</footer>
+
+<script>
+  let selectedFile = null;
+  let selectedFile2 = null;
+
+  function switchTab(name, el) {
+    document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    document.getElementById('panel-' + name).classList.add('active');
+    el.classList.add('active');
+    if (name === 'registry') loadRegistrations();
+  }
+
+  function formatBytes(b) {
+    if (b < 1024) return b + ' B';
+    if (b < 1024 * 1024) return (b / 1024).toFixed(1) + ' KB';
+    return (b / (1024 * 1024)).toFixed(2) + ' MB';
+  }
+
+  function setupDropzone(dropzoneId, inputId, fileInfoId, fileNameId, fileSizeId, fileExtId, onFile) {
+    const dz = document.getElementById(dropzoneId);
+    const input = document.getElementById(inputId);
+
+    input.addEventListener('change', () => {
+      if (input.files[0]) handleFile(input.files[0]);
+    });
+
+    dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('dragover'); });
+    dz.addEventListener('dragleave', () => dz.classList.remove('dragover'));
+    dz.addEventListener('drop', e => {
+      e.preventDefault();
+      dz.classList.remove('dragover');
+      if (e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]);
+    });
+
+    function handleFile(file) {
+      document.getElementById(fileNameId).textContent = file.name;
+      document.getElementById(fileSizeId).textContent = formatBytes(file.size);
+      const ext = file.name.split('.').pop().toUpperCase();
+      document.getElementById(fileExtId).textContent = ext;
+      document.getElementById(fileInfoId).classList.add('visible');
+      onFile(file);
+    }
+  }
+
+  setupDropzone('dropzone', 'fileInput', 'fileInfo', 'fileName', 'fileSize', 'fileExt', f => {
+    selectedFile = f;
+    document.getElementById('registerBtn').disabled = false;
+  });
+
+  setupDropzone('dropzone2', 'fileInput2', 'fileInfo2', 'fileName2', 'fileSize2', 'fileExt2', f => {
+    selectedFile2 = f;
+    updateVerifyBtn();
+  });
+
+  document.getElementById('knownHash').addEventListener('input', updateVerifyBtn);
+
+  function updateVerifyBtn() {
+    const hash = document.getElementById('knownHash').value.trim();
+    document.getElementById('verifyBtn').disabled = !(selectedFile2 && hash.length === 64);
+  }
+
+  async function registerDataset() {
+    if (!selectedFile) return;
+    const btn = document.getElementById('registerBtn');
+    const btnText = document.getElementById('registerBtnText');
+    btn.disabled = true;
+    btnText.innerHTML = '<span class="spinner"></span> Registering...';
+
+    const formData = new FormData();
+    formData.append('dataset', selectedFile);
+    formData.append('datasetName', document.getElementById('datasetName').value);
+    formData.append('author', document.getElementById('author').value);
+    formData.append('description', document.getElementById('description').value);
+
+    const result = document.getElementById('registerResult');
+    result.className = 'result-card';
+
+    try {
+      const res = await fetch('/api/register', { method: 'POST', body: formData });
+      const data = await res.json();
+
+      if (data.success) {
+        const r = data.record;
+        result.classList.add('visible');
+        document.getElementById('resultDot').className = 'status-dot';
+        document.getElementById('resultTitle').textContent = '✓ Dataset Registered on Hedera';
+        document.getElementById('resultTitle').className = 'result-title';
+        document.getElementById('resultGrid').innerHTML = `
+          <div class="result-row"><div class="result-key">Dataset</div><div class="result-val">${r.datasetName}</div></div>
+          <div class="result-row"><div class="result-key">Author</div><div class="result-val">${r.author}</div></div>
+          <div class="result-row"><div class="result-key">File</div><div class="result-val">${r.fileName} (${formatBytes(r.fileSize)})</div></div>
+          <div class="result-row"><div class="result-key">SHA-256 Hash</div><div class="result-val highlight">${r.hash}</div></div>
+          <div class="result-row"><div class="result-key">Hedera Topic</div><div class="result-val highlight">${r.topicId}</div></div>
+          <div class="result-row"><div class="result-key">Transaction ID</div><div class="result-val highlight">${r.transactionId}</div></div>
+          <div class="result-row"><div class="result-key">Timestamp</div><div class="result-val">${new Date(r.timestamp).toLocaleString()}</div></div>
+          <div class="result-row"><div class="result-key">Status</div><div class="result-val highlight">${r.status}</div></div>
+        `;
+      } else {
+        showError(result, data.error);
+      }
+    } catch (e) {
+      showError(result, e.message);
+    }
+
+    btn.disabled = false;
+    btnText.textContent = 'Register on Hedera';
+  }
+
+  function showError(el, msg) {
+    el.classList.add('visible', 'error');
+    document.getElementById('resultDot').className = 'status-dot error';
+    document.getElementById('resultTitle').textContent = '✗ Registration Failed';
+    document.getElementById('resultTitle').className = 'result-title error';
+    document.getElementById('resultGrid').innerHTML = `<div class="result-row"><div class="result-key">Error</div><div class="result-val">${msg}</div></div>`;
+  }
+
+  async function verifyDataset() {
+    if (!selectedFile2) return;
+    const knownHash = document.getElementById('knownHash').value.trim();
+    const btn = document.getElementById('verifyBtn');
+    btn.disabled = true;
+    btn.textContent = 'Verifying...';
+
+    const formData = new FormData();
+    formData.append('dataset', selectedFile2);
+    formData.append('knownHash', knownHash);
+
+    try {
+      const res = await fetch('/api/verify', { method: 'POST', body: formData });
+      const data = await res.json();
+
+      const el = document.getElementById('verifyResult');
+      if (data.match) {
+        el.innerHTML = `
+          <div class="verify-match ok">
+            <div class="verify-icon">✅</div>
+            <div class="verify-text">
+              <strong>Integrity Verified</strong>
+              <span>Hash matches — this file has not been altered.</span>
+            </div>
+          </div>
+          <div style="margin-top:12px;" class="result-row">
+            <div class="result-key" style="font-family:var(--mono);font-size:10px;color:var(--muted);">Computed Hash</div>
+            <div class="result-val highlight" style="font-family:var(--mono);font-size:11px;background:rgba(0,212,168,0.05);border:1px solid rgba(0,212,168,0.2);padding:6px 10px;border-radius:6px;word-break:break-all;">${data.computedHash}</div>
+          </div>`;
+      } else {
+        el.innerHTML = `
+          <div class="verify-match fail">
+            <div class="verify-icon">❌</div>
+            <div class="verify-text">
+              <strong>Integrity Mismatch</strong>
+              <span>Hash does not match — file may have been tampered with.</span>
+            </div>
+          </div>
+          <div style="margin-top:12px;display:grid;gap:8px;">
+            <div class="result-row">
+              <div class="result-key" style="font-family:var(--mono);font-size:10px;color:var(--muted);">Expected</div>
+              <div style="font-family:var(--mono);font-size:11px;color:var(--muted);word-break:break-all;">${knownHash}</div>
+            </div>
+            <div class="result-row">
+              <div class="result-key" style="font-family:var(--mono);font-size:10px;color:var(--muted);">Computed</div>
+              <div style="font-family:var(--mono);font-size:11px;color:#ff4d6d;word-break:break-all;">${data.computedHash}</div>
+            </div>
+          </div>`;
+      }
+    } catch(e) {
+      document.getElementById('verifyResult').innerHTML = `<p style="color:var(--danger);font-size:13px;margin-top:12px;">Error: ${e.message}</p>`;
+    }
+
+    btn.disabled = false;
+    btn.textContent = 'Verify Hash';
+    updateVerifyBtn();
+  }
+
+  async function loadRegistrations() {
+    const list = document.getElementById('registryList');
+    list.innerHTML = '<div class="empty-state">Loading...</div>';
+    try {
+      const res = await fetch('/api/registrations');
+      const data = await res.json();
+      if (!data.length) {
+        list.innerHTML = '<div class="empty-state">No datasets registered yet in this session</div>';
+        return;
+      }
+      list.innerHTML = `<div class="reg-list">${data.map(r => `
+        <div class="reg-item">
+          <div>
+            <div class="reg-name">${r.datasetName}</div>
+            <div class="reg-meta">
+              <span>👤 ${r.author}</span>
+              <span>📄 ${r.fileName}</span>
+              <span>⚖️ ${formatBytes(r.fileSize)}</span>
+              <span>🕐 ${new Date(r.timestamp).toLocaleString()}</span>
+            </div>
+            <div class="reg-hash">${r.hash.slice(0,24)}...${r.hash.slice(-8)}</div>
+          </div>
+          <span class="badge badge-success">${r.status}</span>
+        </div>
+      `).join('')}</div>`;
+    } catch(e) {
+      list.innerHTML = `<div class="empty-state">Failed to load: ${e.message}</div>`;
+    }
+  }
+</script>
+</body>
+</html>
