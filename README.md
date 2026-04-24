@@ -83,4 +83,4 @@ You can verify any transaction at: [hashscan.io](https://hashscan.io/testnet)
 
 ## 👨‍💻 Author
 
-Built as part of the Deep Dive into Blockchain 2026 application project.
+Built as part of the Deep Dive into Blockchain 2026 application project by Hishaam BABIO.
